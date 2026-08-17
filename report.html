@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>LeetAnalyze — Coaching Report</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #151822;
+    --panel-border: #232838;
+    --text: #e4e6ec;
+    --text-muted: #7d8296;
+    --accent-cyan: #5ad4e6;
+    --pass: #3ecf6e;
+    --fail-wa: #f0616b;
+    --fail-tle: #f5a623;
+    --fail-re: #a988f5;
+    --fail-mle: #56b6e5;
+    --fail-other: #6b7180;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- terminal-style header: this is the signature element. The report
+     is framed as a completed diagnostic session, not a decorated hero. ---- */
+  .termbar {
+    background: #0a0c10;
+    border-bottom: 1px solid var(--panel-border);
+    padding: 10px 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pass); animation: pulse 2s infinite; flex-shrink: 0; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+
+  .header {
+    padding: 28px 40px 8px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    margin-bottom: 6px;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0 0 6px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .subtitle { color: var(--text-muted); font-size: 13px; font-family: var(--mono); }
+
+  .main { padding: 20px 40px 48px; max-width: 1100px; }
+
+  /* stat strip */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--panel-border);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 22px;
+  }
+  .stat {
+    background: var(--panel);
+    padding: 16px 18px;
+  }
+  .stat .num { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1; }
+  .stat .label { color: var(--text-muted); font-size: 11px; margin-top: 6px; }
+  .stat.pass .num { color: var(--pass); }
+  .stat.fail .num { color: var(--fail-wa); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 20px;
+    opacity: 0;
+    animation: rise 0.45s ease forwards;
+  }
+  .card:nth-of-type(1) { animation-delay: 0.05s; }
+  .card:nth-of-type(2) { animation-delay: 0.1s; }
+  .card:nth-of-type(3) { animation-delay: 0.15s; }
+  .card:nth-of-type(4) { animation-delay: 0.2s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { .card { animation: none; opacity: 1; } }
+
+  .card h2 {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin: 0 0 16px;
+    font-weight: 500;
+  }
+
+  .donut-wrap { display: flex; align-items: center; gap: 20px; }
+  .legend { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-family: var(--mono); }
+  .legend-item { display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  /* diff-style bars — deliberately echoing a code diff view: green/red
+     semantics carried straight from the data (accepted vs failure types),
+     not decoration */
+  .diffbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-family: var(--mono); font-size: 12px; }
+  .diffbar-label { width: 150px; color: var(--text-muted); flex-shrink: 0; text-align: right; }
+  .diffbar-track { flex: 1; background: #1a1e29; border-radius: 4px; height: 20px; position: relative; overflow: hidden; }
+  .diffbar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+  .diffbar-value { width: 34px; text-align: left; color: var(--text); }
+
+  .narrative {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 24px;
+    line-height: 1.7;
+    font-size: 14.5px;
+  }
+  .narrative h2 { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-cyan); margin: 0 0 14px; font-weight: 500; }
+  .loading { color: var(--text-muted); font-family: var(--mono); font-size: 13px; }
+
+  /* narrative markdown rendering — bash/terminal flavored */
+  .n-section {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--accent-cyan);
+    margin: 20px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .n-section:first-child { margin-top: 0; }
+  .n-section::before { content: "$"; color: var(--text-muted); }
+  .n-para { margin: 0 0 14px; color: var(--text); }
+  .n-para strong { color: var(--accent-cyan); font-weight: 600; }
+  .n-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .n-list li {
+    display: flex;
+    gap: 10px;
+    padding-left: 2px;
+  }
+  .n-list .n-idx {
+    font-family: var(--mono);
+    color: var(--fail-tle);
+    flex-shrink: 0;
+    font-size: 12px;
+    padding-top: 2px;
+  }
+  .n-list strong { color: var(--accent-cyan); font-weight: 600; }
+
+  ::selection { background: var(--accent-cyan); color: #0a0c10; }
+</style>
+</head>
+<body>
+
+  <div class="termbar"><span class="dot"></span><span id="termline">analysis complete — session read-only</span></div>
+
+  <div class="header">
+    <div class="eyebrow">LeetAnalyze — Coaching Diagnostic</div>
+    <h1 id="title">Loading report...</h1>
+    <div class="subtitle" id="subtitle"></div>
+  </div>
+
+  <div class="main">
+    <div class="stats" id="statStrip"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Difficulty of struggle problems</h2>
+        <div id="difficultyChart"></div>
+      </div>
+      <div class="card">
+        <h2>Failure type breakdown</h2>
+        <div id="failureChart"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Top recurring tags</h2>
+        <div id="tagChart"></div>
+      </div>
+      <div class="card">
+        <h2>Resolution status</h2>
+        <div id="resolutionChart"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <h2>Difficulty engaged with over time</h2>
+      <div id="trendChart"></div>
+    </div>
+
+    <div class="narrative">
+      <h2>Coaching analysis</h2>
+      <div id="narrativeText" class="loading">Loading...</div>
+    </div>
+  </div>
+
+<script src="report.js"></script>
+</body>
+</html>
